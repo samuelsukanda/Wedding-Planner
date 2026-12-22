@@ -4,9 +4,9 @@
 
 @section('content')
     @php
-        // Cache-busting: versi berubah otomatis tiap file qr-card.jpg diedit,
+        // Cache-busting: versi berubah otomatis tiap file qr-card.jpeg diedit,
         // jadi browser tidak menyajikan gambar lama.
-        $qrCardUrl = asset('img/qr-card.jpg') . '?v=' . filemtime(public_path('img/qr-card.jpg'));
+        $qrCardUrl = asset('img/qr-card.jpeg') . '?v=' . filemtime(public_path('img/qr-card.jpeg'));
     @endphp
     <style>
         /* ── Screen preview kartu QR: satu gambar template, QR ditimpa ──
@@ -27,7 +27,8 @@
             box-shadow: 0 2px 16px rgba(43, 37, 35, .12);
         }
 
-        /* Panel off-white hanya menutup QR bawaan template. */
+        /* Ambil ulang tekstur background template, bukan warna solid. Warna
+           solid membuat patch kotak terlihat di layar dengan panel bagus. */
         .qr-card-preview-overlay {
             position: absolute;
             left: 65.9%;
@@ -40,11 +41,11 @@
             justify-content: center;
             gap: 0;
             padding: 0;
-            background: #FBF9F5;
+            background: url('{{ $qrCardUrl }}') 87.9% 38% / 400% 400% no-repeat;
             border: 0;
             border-radius: 0;
             box-sizing: border-box;
-            box-shadow: 0 1px 6px rgba(43, 37, 35, .25);
+            box-shadow: none;
         }
 
         .qr-card-preview-frame {
@@ -54,7 +55,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            background: #FBF9F5;
+            background: transparent;
         }
 
         #photobooth-qr canvas,
@@ -145,7 +146,7 @@
                 pointer-events: none;
             }
 
-            /* Panel off-white menutup QR bawaan template */
+            /* Salin tekstur template agar area QR baru tidak meninggalkan kotak. */
             #photobooth-qr-print .qr-card-preview-overlay {
                 position: absolute;
                 left: 65.9%;
@@ -158,7 +159,7 @@
                 justify-content: center;
                 gap: 0;
                 padding: 0;
-                background: #FBF9F5;
+                background: url('{{ $qrCardUrl }}') 87.9% 38% / 400% 400% no-repeat;
                 border: 0;
                 border-radius: 0;
                 box-sizing: border-box;
@@ -173,7 +174,7 @@
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                background: #FBF9F5;
+                background: transparent;
             }
 
             /* QR canvas: warna #2B2523, isi area */
@@ -474,6 +475,9 @@
                         <p class="qr-print-url break-all text-center text-xs text-[#5F6F5B] font-mono">
                             {{ rtrim(config('services.photobooth.url'), '/') . '/e/' . $wedding->photobooth_event_slug }}
                         </p>
+                        <p class="text-center text-xs text-[#5F6F5B]">
+                            QR tidak muncul? Klik <span class="font-semibold">Refresh QR</span>.
+                        </p>
                         <div class="mt-1 flex items-center justify-center gap-2">
                             <button type="button"
                                 data-copy="{{ rtrim(config('services.photobooth.url'), '/') . '/e/' . $wedding->photobooth_event_slug }}"
@@ -491,7 +495,7 @@
                             <button type="button" onclick="downloadPhotoboothQr()"
                                 class="photobooth-qr-download-button w-full rounded-full border border-[#B6ADA3]/40 hover:bg-[#FAF7F2] px-4 py-2 text-sm font-semibold text-[#3F4A3B] transition shadow-xs sm:w-auto">Unduh
                                 QR PNG</button>
-                            <a href="{{ $qrCardUrl }}" download="qr-card.jpg" role="button"
+                            <a href="{{ $qrCardUrl }}" download="qr-card.jpeg" role="button"
                                 class="photobooth-qr-card-download-button w-full rounded-full border border-[#B6ADA3]/40 hover:bg-[#FAF7F2] px-4 py-2 text-center text-sm font-semibold text-[#3F4A3B] transition shadow-xs sm:w-auto">Unduh
                                 QR Card</a>
                         </div>

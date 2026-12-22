@@ -251,10 +251,19 @@
                                             (Rp)
                                             *
                                         </label>
-                                        <input type="text" name="total_budget" inputmode="numeric" required
-                                            value="Rp {{ number_format((int) preg_replace('/\\D/', '', old('total_budget', $wedding->total_budget)), 0, ',', '.') }}"
+                                        @php
+                                            $budgetInput = old('total_budget');
+                                            $budgetDigits = $budgetInput !== null
+                                                ? preg_replace('/\D/', '', $budgetInput)
+                                                : (int) $wedding->total_budget;
+                                        @endphp
+                                        <input type="text" inputmode="numeric" required
+                                            value="Rp {{ number_format((int) $budgetDigits, 0, ',', '.') }}"
                                             placeholder="Rp 1.000.000.000" data-budget-input
                                             class="w-full bg-[#FAF7F2] border border-[#B6ADA3]/50 text-sm font-bold text-[#2D372E] px-3.5 py-2.5 rounded-xl focus:border-[#D8A7B1] focus:bg-white focus:outline-none transition-all">
+                                        <input type="hidden" name="total_budget"
+                                            value="{{ $budgetDigits }}"
+                                            data-budget-value>
                                     </div>
                                 </div>
 
@@ -763,9 +772,11 @@
             });
 
             const budgetInput = document.querySelector('[data-budget-input]');
+            const budgetValue = document.querySelector('[data-budget-value]');
             if (budgetInput) {
                 const formatBudget = function() {
                     const digits = budgetInput.value.replace(/\D/g, '');
+                    if (budgetValue) budgetValue.value = digits;
                     budgetInput.value = digits ? `Rp ${Number(digits).toLocaleString('id-ID')}` : '';
                 };
 

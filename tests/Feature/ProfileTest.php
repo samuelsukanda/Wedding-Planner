@@ -32,6 +32,28 @@ class ProfileTest extends TestCase
         ]);
     }
 
+    public function test_profile_budget_accepts_formatted_input_without_inflating_it(): void
+    {
+        $user = $this->user('budget@example.com');
+
+        // Browser mengirim input uang sudah terformat ("Rp 80.000.000");
+        // normalisasi harus menyimpan angka polos, bukan angka yang digandakan.
+        $this->actingAs($user)
+            ->put('/admin/wedding/'.$user->wedding_id, [
+                'groom_name' => 'Groom',
+                'bride_name' => 'Bride',
+                'wedding_date' => '2027-10-07',
+                'total_budget' => 'Rp 80.000.000',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('80000000.00', $user->wedding->fresh()->total_budget);
+
+        $this->actingAs($user)->get('/admin')
+            ->assertOk()
+            ->assertSee('Rp 80.000.000', false);
+    }
+
     public function test_google_badge_hidden_for_app_account(): void
     {
         $user = $this->user('app@example.com', 'app');
