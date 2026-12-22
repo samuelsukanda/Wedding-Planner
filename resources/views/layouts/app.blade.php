@@ -314,7 +314,11 @@
         };
 
         window.wpMoney = function(value) {
-            const digits = window.wpDigits(value);
+            // Kolom decimal dari DB dikirim sebagai string "125000.00"; baca
+            // sebagai angka dulu supaya ".00" tidak ikut menjadi digit.
+            const raw = String(value ?? '').trim();
+            const source = /^\d+\.\d+$/.test(raw) ? Math.trunc(Number(raw)) : raw;
+            const digits = window.wpDigits(source);
             return digits ? 'Rp ' + Number(digits).toLocaleString('id-ID') : '';
         };
 

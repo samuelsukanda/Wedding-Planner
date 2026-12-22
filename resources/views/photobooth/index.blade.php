@@ -7,6 +7,9 @@
         // Cache-busting: versi berubah otomatis tiap file qr-card.jpeg diedit,
         // jadi browser tidak menyajikan gambar lama.
         $qrCardUrl = asset('img/qr-card.jpeg') . '?v=' . filemtime(public_path('img/qr-card.jpeg'));
+        $eventUrl = $wedding?->photobooth_event_slug
+            ? rtrim(config('services.photobooth.url'), '/') . '/e/' . $wedding->photobooth_event_slug
+            : '';
     @endphp
     <style>
         /* ── Screen preview kartu QR: satu gambar template, QR ditimpa ──
@@ -94,6 +97,7 @@
             .photobooth-qr-print-button,
             .photobooth-qr-download-button,
             .photobooth-qr-copy-button,
+            .photobooth-qr-open-link-button,
             .photobooth-qr-refresh-button,
             .photobooth-qr-card-download-button,
             .photobooth-qr-copy-status,
@@ -407,6 +411,7 @@
                         class="mt-5 border-t border-[#B6ADA3]/25 pt-4" x-data="{
                             previewUrl: '',
                             fileName: '',
+                            currentBanner: @js($event['banner_url'] ?? ''),
                             updatePreview(event) {
                                 const file = event.target.files[0];
                                 if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
@@ -427,16 +432,18 @@
                                 aria-describedby="photobooth_banner_help" x-on:change="updatePreview($event)"
                                 class="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0">
                             <div class="flex min-h-24 items-center gap-4 p-4 sm:p-5" aria-hidden="true">
-                                <div x-show="!previewUrl"
+                                <div x-show="!previewUrl && !currentBanner"
                                     class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#D8A7B1]/40 bg-white text-[#8B3A47]">
                                     <i class="fa-solid fa-cloud-arrow-up text-lg"></i>
                                 </div>
-                                <img x-cloak x-show="previewUrl" :src="previewUrl" alt="Preview banner"
+                                <img x-cloak x-show="previewUrl || currentBanner" :src="previewUrl || currentBanner"
+                                    alt="Preview banner"
                                     class="h-16 w-20 shrink-0 rounded-lg border border-[#B6ADA3]/30 bg-white object-cover">
                                 <div class="min-w-0 flex-1">
                                     <p x-show="!fileName" class="text-sm font-semibold text-[#2D372E]">
                                         Pilih gambar banner</p>
-                                    <p x-show="!fileName" class="mt-1 text-xs text-[#5F6F5B]">
+                                    <p x-show="!fileName" class="mt-1 text-xs text-[#5F6F5B]"
+                                        x-text="currentBanner ? 'Klik area ini untuk mengganti banner.' : 'Klik area ini untuk memilih file dari perangkat Anda.'">
                                         Klik area ini untuk memilih file dari perangkat Anda.</p>
                                     <p x-cloak x-show="fileName" class="truncate text-sm font-semibold text-[#2D372E]"
                                         x-text="fileName"></p>
@@ -449,8 +456,11 @@
                             </div>
                         </div>
                         <p id="photobooth_banner_help" class="mt-2 text-[11px] text-[#5F6F5B]">
-                            JPG, PNG, atau WEBP · Maksimal 5 MB
+                            JPG, PNG, atau WEBP · Maksimal 50 MB
                         </p>
+                        @error('banner')
+                            <p class="mt-1 text-xs font-semibold text-red-700">{{ $message }}</p>
+                        @enderror
                         <button type="submit"
                             class="btn-primary-rose mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold">
                             <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Upload banner
@@ -465,7 +475,7 @@
                         <div class="qr-card-preview-overlay">
                             <div class="qr-card-preview-frame">
                                 <div id="photobooth-qr"
-                                    data-url="{{ rtrim(config('services.photobooth.url'), '/') . '/e/' . $wedding->photobooth_event_slug }}">
+                                    data-url="{{ $eventUrl }}">
                                 </div>
                             </div>
                         </div>
@@ -473,30 +483,33 @@
 
                     <div class="qr-card-actions mt-5 flex flex-col items-center gap-2">
                         <p class="qr-print-url break-all text-center text-xs text-[#5F6F5B] font-mono">
-                            {{ rtrim(config('services.photobooth.url'), '/') . '/e/' . $wedding->photobooth_event_slug }}
+                            {{ $eventUrl }}
                         </p>
                         <p class="text-center text-xs text-[#5F6F5B]">
                             QR tidak muncul? Klik <span class="font-semibold">Refresh QR</span>.
                         </p>
                         <div class="mt-1 flex items-center justify-center gap-2">
                             <button type="button"
-                                data-copy="{{ rtrim(config('services.photobooth.url'), '/') . '/e/' . $wedding->photobooth_event_slug }}"
+                                data-copy="{{ $eventUrl }}"
                                 class="photobooth-qr-copy-button inline-flex items-center gap-2 rounded-full border border-[#B6ADA3]/40 hover:bg-[#FAF7F2] px-4 py-2 text-sm font-semibold text-[#3F4A3B] transition shadow-xs">
                                 <i class="fa-solid fa-copy" aria-hidden="true"></i> Salin Link</button>
+                            <a href="{{ $eventUrl }}" target="_blank" rel="noopener noreferrer"
+                                class="photobooth-qr-open-link-button inline-flex items-center gap-2 rounded-full border border-[#B6ADA3]/40 hover:bg-[#FAF7F2] px-4 py-2 text-sm font-semibold text-[#3F4A3B] transition shadow-xs">
+                                <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Buka Link</a>
                             <button type="button" onclick="renderPhotoboothQr()"
                                 class="photobooth-qr-refresh-button inline-flex items-center gap-2 rounded-full border border-[#B6ADA3]/40 hover:bg-[#FAF7F2] px-4 py-2 text-sm font-semibold text-[#3F4A3B] transition shadow-xs">
                                 <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh QR</button>
                             <span class="photobooth-qr-copy-status text-xs text-[#5F6F5B]" aria-live="polite"></span>
                         </div>
-                        <div class="mt-2 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
+                        <div class="mt-2 flex flex-wrap items-center justify-center gap-2">
                             <button type="button" onclick="requestAnimationFrame(() => window.print())"
-                                class="photobooth-qr-print-button w-full rounded-full border border-[#B6ADA3]/40 hover:bg-[#FAF7F2] px-4 py-2 text-sm font-semibold text-[#3F4A3B] transition shadow-xs sm:w-auto">Cetak
+                                class="photobooth-qr-print-button whitespace-nowrap rounded-full border border-[#B6ADA3]/40 hover:bg-[#FAF7F2] px-3 py-1.5 text-xs font-semibold text-[#3F4A3B] transition shadow-xs sm:px-4 sm:py-2 sm:text-sm">Cetak
                                 QR</button>
                             <button type="button" onclick="downloadPhotoboothQr()"
-                                class="photobooth-qr-download-button w-full rounded-full border border-[#B6ADA3]/40 hover:bg-[#FAF7F2] px-4 py-2 text-sm font-semibold text-[#3F4A3B] transition shadow-xs sm:w-auto">Unduh
+                                class="photobooth-qr-download-button whitespace-nowrap rounded-full border border-[#B6ADA3]/40 hover:bg-[#FAF7F2] px-3 py-1.5 text-xs font-semibold text-[#3F4A3B] transition shadow-xs sm:px-4 sm:py-2 sm:text-sm">Unduh
                                 QR PNG</button>
                             <a href="{{ $qrCardUrl }}" download="qr-card.jpeg" role="button"
-                                class="photobooth-qr-card-download-button w-full rounded-full border border-[#B6ADA3]/40 hover:bg-[#FAF7F2] px-4 py-2 text-center text-sm font-semibold text-[#3F4A3B] transition shadow-xs sm:w-auto">Unduh
+                                class="photobooth-qr-card-download-button whitespace-nowrap rounded-full border border-[#B6ADA3]/40 hover:bg-[#FAF7F2] px-3 py-1.5 text-center text-xs font-semibold text-[#3F4A3B] transition shadow-xs sm:px-4 sm:py-2 sm:text-sm">Unduh
                                 QR Card</a>
                         </div>
                     </div>

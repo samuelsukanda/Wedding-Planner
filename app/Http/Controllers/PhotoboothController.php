@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Setting;
 use App\Models\Wedding;
 use App\Services\PhotoboothApi;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -247,12 +248,22 @@ class PhotoboothController extends Controller
             return $this->lockedResponse();
         }
 
-        $request->validate(['banner' => 'required|image|max:5120']);
+        $request->validate([
+            'banner' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:51200'],
+        ], [
+            'banner.required' => 'Pilih gambar banner terlebih dahulu.',
+            'banner.image' => 'File banner harus berupa gambar.',
+            'banner.mimes' => 'Format banner harus JPG, PNG, atau WEBP.',
+            'banner.max' => 'Ukuran banner maksimal 50 MB.',
+            'banner.uploaded' => 'Banner gagal diunggah. Coba file yang lebih kecil.',
+        ]);
         $wedding = Wedding::current();
+        $banner = $request->file('banner');
 
-        return $this->guard(function () use ($request, $wedding) {
+        return $this->guard(function () use ($banner, $wedding) {
             $this->api->for($wedding)
-                ->attach('banner', fopen($request->file('banner')->getRealPath(), 'r'), $request->file('banner')->getClientOriginalName())
+                ->timeout(120)
+                ->attach('banner', fopen($banner->getRealPath(), 'r'), $banner->getClientOriginalName())
                 ->post('/api/admin/banner')
                 ->throw();
         }, 'Banner Photobooth diperbarui.', $wedding);
@@ -305,6 +316,23 @@ class PhotoboothController extends Controller
     {
         try {
             $action();
+        } catch (RequestException $e) {
+            // 422 = penolakan validasi dari Photobooth (format/ukuran file).
+            // Tampilkan pesannya, jangan disamarkan jadi "tidak dapat dihubungi".
+            if ($e->response->status() === 422) {
+                $message = collect($e->response->json('errors') ?? [])->flatten()->first()
+                    ?: ($e->response->json('message') ?: 'Data yang dikirim ke Photobooth tidak valid.');
+
+                return back()->with('error', $message);
+            }
+
+            report($e);
+
+            if ($wedding) {
+                $this->forgetFreshSnapshot($wedding);
+            }
+
+            return back()->with('error', 'Photobooth sedang tidak dapat dihubungi. Coba lagi beberapa saat lagi.');
         } catch (\Throwable $e) {
             report($e);
 

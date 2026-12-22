@@ -80,6 +80,26 @@ class SouvenirTest extends TestCase
         ]);
     }
 
+    public function test_clearing_actual_cost_stores_zero_on_update(): void
+    {
+        $user = $this->makeUser();
+        $souvenir = $user->wedding->souvenirs()->create([
+            'name' => 'Baju tidur',
+            'planned_price' => 125000,
+            'actual_cost' => 50000,
+            'status' => 'Belum Dipilih',
+        ]);
+
+        $this->actingAs($user)->put('/souvenirs/'.$souvenir->id, [
+            'name' => 'Baju tidur',
+            'planned_price' => 'Rp 125.000',
+            'actual_cost' => '',
+            'status' => 'Belum Dipilih',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('0.00', $souvenir->fresh()->actual_cost);
+    }
+
     public function test_planned_price_beyond_column_capacity_is_rejected(): void
     {
         $user = $this->makeUser();

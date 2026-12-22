@@ -76,7 +76,7 @@ class SouvenirController extends Controller
 
         $required = $partial ? 'sometimes' : 'required';
 
-        return $request->validate([
+        $validated = $request->validate([
             'name' => $required . '|string|max:255',
             'vendor_id' => 'nullable|exists:vendors,id',
             'link' => 'nullable|string|max:255',
@@ -90,5 +90,13 @@ class SouvenirController extends Controller
             'received_date' => 'nullable|date',
             'notes' => 'nullable|string',
         ]);
+
+        // Kolom actual_cost NOT NULL; input kosong dari form datang sebagai
+        // null setelah ConvertEmptyStringsToNull, jadi simpan sebagai 0.
+        if (array_key_exists('actual_cost', $validated)) {
+            $validated['actual_cost'] = $validated['actual_cost'] ?? 0;
+        }
+
+        return $validated;
     }
 }

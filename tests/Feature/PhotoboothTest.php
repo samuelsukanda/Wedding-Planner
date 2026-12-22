@@ -129,6 +129,125 @@ class PhotoboothTest extends TestCase
         $this->assertStringContainsString('Salin Link', $html);
     }
 
+    public function test_qr_link_can_be_opened_from_adjacent_button(): void
+    {
+        config(['services.photobooth.url' => 'https://photobooth.test']);
+        [, $user] = $this->connected();
+
+        Http::fake([
+            'https://photobooth.test/api/admin/event' => Http::response(['title' => 'Samuel & Angela Wedding']),
+            'https://photobooth.test/api/admin/photos' => Http::response([]),
+        ]);
+
+        $html = $this->actingAs($user)->get('/photobooth')->assertOk()->getContent();
+
+        $this->assertStringContainsString('photobooth-qr-open-link-button', $html);
+        $this->assertStringContainsString('Buka Link', $html);
+        $this->assertMatchesRegularExpression(
+            '#<a href="https://photobooth\.test/e/sa2027"[^>]*target="_blank"[^>]*rel="noopener noreferrer"#',
+            $html
+        );
+    }
+
+    public function test_banner_upload_is_sent_to_photobooth_api(): void
+    {
+        config(['services.photobooth.url' => 'https://photobooth.test']);
+        [, $user] = $this->connected();
+
+        Http::fake(['https://photobooth.test/*' => Http::response(['ok' => true])]);
+
+        $this->actingAs($user)
+            ->post('/photobooth/banner', [
+                'banner' => UploadedFile::fake()->image('banner.jpg', 1200, 630),
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Banner Photobooth diperbarui.', session('success'));
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://photobooth.test/api/admin/banner'
+                && $request->method() === 'POST'
+                && $request->isMultipart()
+                && $request->hasFile('banner')
+                && ($request->header('X-Api-Key')[0] ?? null) === 'test-key';
+        });
+    }
+
+    public function test_banner_upload_accepts_file_over_ten_mb(): void
+    {
+        config(['services.photobooth.url' => 'https://photobooth.test']);
+        [, $user] = $this->connected();
+
+        Http::fake(['https://photobooth.test/*' => Http::response(['ok' => true])]);
+
+        // Banner dari kamera/HP atau PNG resolusi tinggi lazimnya >10 MB;
+        // batas lama menolaknya diam-diam sebelum sampai ke Photobooth.
+        $this->actingAs($user)
+            ->post('/photobooth/banner', [
+                'banner' => UploadedFile::fake()->image('banner.jpg', 1200, 630)->size(11000),
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Banner Photobooth diperbarui.', session('success'));
+        Http::assertSentCount(1);
+    }
+
+    public function test_banner_upload_rejects_unsupported_format_without_calling_api(): void
+    {
+        config(['services.photobooth.url' => 'https://photobooth.test']);
+        [, $user] = $this->connected();
+
+        Http::fake();
+
+        $this->actingAs($user)
+            ->post('/photobooth/banner', [
+                'banner' => UploadedFile::fake()->image('banner.gif', 100, 100),
+            ])
+            ->assertSessionHasErrors('banner');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_banner_upload_surfaces_backend_validation_message(): void
+    {
+        config(['services.photobooth.url' => 'https://photobooth.test']);
+        [, $user] = $this->connected();
+
+        Http::fake([
+            'https://photobooth.test/*' => Http::response([
+                'message' => 'The banner field must be a file of type: jpg, jpeg, png, webp.',
+                'errors' => ['banner' => ['Format banner ditolak backend.']],
+            ], 422),
+        ]);
+
+        $this->actingAs($user)
+            ->post('/photobooth/banner', [
+                'banner' => UploadedFile::fake()->image('banner.jpg', 100, 100),
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Format banner ditolak backend.', session('error'));
+    }
+
+    public function test_banner_form_previews_current_banner(): void
+    {
+        config(['services.photobooth.url' => 'https://photobooth.test']);
+        [, $user] = $this->connected();
+
+        Http::fake([
+            'https://photobooth.test/api/admin/event' => Http::response([
+                'title' => 'Samuel & Angela Wedding',
+                'banner_url' => 'https://photobooth.test/storage/banners/lama.jpg',
+            ]),
+            'https://photobooth.test/api/admin/photos' => Http::response([]),
+        ]);
+
+        $html = $this->actingAs($user)->get('/photobooth')->assertOk()->getContent();
+
+        $this->assertStringContainsString('currentBanner:', $html);
+        $this->assertStringContainsString("'https:\/\/photobooth.test\/storage\/banners\/lama.jpg'", $html);
+    }
+
     public function test_photobooth_page_without_event_does_not_render_universal_qr(): void
     {
         [$wedding, $user] = $this->couple();
